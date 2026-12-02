@@ -37,7 +37,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // State for activities and filters
   let allActivities = {};
   let currentFilter = "all";
-  let searchQuery = "";
+  let searchQuery = new URLSearchParams(window.location.search).get("activity") || "";
+  searchInput.value = searchQuery;
   let currentDay = "";
   let currentTimeRange = "";
 
@@ -474,6 +475,71 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function createSharingControls(name, details) {
+    const activityUrl = new URL(window.location.pathname, window.location.origin);
+    activityUrl.searchParams.set("activity", name);
+    const url = activityUrl.href;
+    const text = `${name} at Mergington High School: ${details.description} (${formatSchedule(details)})`;
+    const shareTargets = [
+      ["Facebook", "https://www.facebook.com/sharer/sharer.php", { u: url }],
+      ["X", "https://twitter.com/intent/tweet", { text, url }],
+      ["WhatsApp", "https://wa.me/", { text: `${text} ${url}` }],
+    ];
+
+    const controls = document.createElement("div");
+    controls.className = "activity-sharing";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", `Share ${name}`);
+
+    const label = document.createElement("span");
+    label.className = "share-label";
+    label.textContent = "Share:";
+    controls.appendChild(label);
+
+    shareTargets.forEach(([platform, endpoint, params]) => {
+      const shareUrl = new URL(endpoint);
+      shareUrl.search = new URLSearchParams(params).toString();
+      const link = document.createElement("a");
+      link.className = "share-button";
+      link.textContent = platform;
+      link.href = shareUrl.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", `Share ${name} on ${platform} (opens in a new tab)`);
+      controls.appendChild(link);
+    });
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "share-button";
+    copyButton.textContent = "Copy link";
+    copyButton.setAttribute("aria-label", `Copy link to ${name}`);
+
+    const status = document.createElement("p");
+    status.className = "share-status";
+    status.setAttribute("role", "status");
+    copyButton.addEventListener("click", async () => {
+      status.textContent = "";
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        window.prompt("Copy this activity link:", url);
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(url);
+        status.textContent = "Link copied!";
+      } catch (error) {
+        console.error("Error copying activity link:", error);
+        status.textContent = "Could not copy the link. Copy it from the dialog.";
+        window.prompt("Copy this activity link:", url);
+      }
+    });
+
+    controls.appendChild(copyButton);
+    controls.appendChild(status);
+    return controls;
+  }
+
   // Function to render a single activity card
   function renderActivityCard(name, details) {
     const activityCard = document.createElement("div");
@@ -589,6 +655,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    activityCard.appendChild(createSharingControls(name, details));
     activitiesList.appendChild(activityCard);
   }
 
